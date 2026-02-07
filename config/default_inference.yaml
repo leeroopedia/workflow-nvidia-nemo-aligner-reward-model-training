@@ -1,0 +1,40 @@
+# Default configuration for reward model inference server.
+#
+# Used by scripts/serve.py to launch a PyTriton-based HTTP server.
+
+trainer:
+  num_nodes: 1
+  devices: 1
+  accelerator: gpu
+  precision: bf16
+
+model:
+  reward_model_type: binary_ranking
+
+  regression:
+    num_attributes: 1
+    merge_attributes: true
+    attributes_weights: null
+
+  output_sequence: false
+  use_avg_pool: false
+  force_head_dtype: float32
+
+  forward_micro_batch_size: 4
+  encoder_seq_length: 4096
+  sequence_parallel: false
+
+  restore_from_path: null       # Path to trained .nemo checkpoint
+
+inference:
+  port: 5555
+  model_name: reward_model
+  inference_micro_batch_size: 2
+  strip_sequence_length_to_multiple: null
+  max_queue_delay_microseconds: 2000
+
+  # Reward standardization (for normalizing outputs)
+  reward_standardization:
+    enable: false
+    mean: 0.0
+    std: 1.0

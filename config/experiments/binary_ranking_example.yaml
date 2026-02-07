@@ -1,0 +1,57 @@
+# Example configuration for binary ranking reward model training.
+#
+# Binary ranking models learn from pairwise preference data using the
+# Bradley-Terry loss: -log(sigmoid(reward_chosen - reward_rejected)).
+# This is the standard approach used in InstructGPT-style RLHF.
+#
+# Usage:
+#   python scripts/train.py --config config/experiments/binary_ranking_example.yaml
+
+trainer:
+  num_nodes: 1
+  devices: 1
+  accelerator: gpu
+  precision: bf16
+
+  rm:
+    max_epochs: 1
+    max_steps: 1000
+    val_check_interval: 100
+    save_interval: 200
+    gradient_clip_val: 1.0
+
+model:
+  reward_model_type: binary_ranking
+
+  output_sequence: false
+  use_avg_pool: false
+  force_head_dtype: float32
+
+  micro_batch_size: 2
+  global_batch_size: 64
+  encoder_seq_length: 4096
+
+  optim:
+    name: fused_adam
+    lr: 9.0e-6
+    weight_decay: 0.1
+    betas: [0.9, 0.98]
+    sched:
+      name: CosineAnnealing
+      warmup_steps: 10
+      constant_steps: 500
+      min_lr: 9.0e-7
+
+  data:
+    data_impl: jsonl
+    data_prefix:
+      train:
+        - ./data/train_comparisons.jsonl
+      validation:
+        - ./data/val_comparisons.jsonl
+
+  restore_from_path: null  # Set to your .nemo checkpoint path
+
+data_dir: ./data
+exp_manager:
+  explicit_log_dir: ./results/binary_ranking

@@ -1,0 +1,80 @@
+# Default configuration for reward model training.
+#
+# This follows the NeMo Aligner training_rm.yaml schema.
+# Override values via CLI: python scripts/train.py --config config/default_training.yaml \
+#   model.micro_batch_size=4 trainer.rm.max_epochs=2
+
+trainer:
+  num_nodes: 1
+  devices: 1
+  accelerator: gpu
+  precision: bf16
+
+  rm:
+    max_epochs: 1
+    max_steps: -1
+    val_check_interval: 100
+    save_interval: 100
+    gradient_clip_val: 1.0
+    train_random_sampler: true
+    limit_val_batches: 1.0
+
+model:
+  # --- Reward model type ---
+  # "binary_ranking" (Bradley-Terry pairwise loss) or "regression" (MSE loss)
+  reward_model_type: binary_ranking
+
+  # --- Regression-specific settings (only used when reward_model_type=regression) ---
+  regression:
+    num_attributes: 1
+    # Loss function: "regression" (MSE), "regular_bt", "margin_bt", "scaled_bt"
+    loss_func: regression
+    loss_mask_val: -100.0
+    load_rm_head_weights: false
+
+  # --- Architecture ---
+  output_sequence: false        # If true, output per-token rewards
+  use_avg_pool: false           # If true, average-pool hidden states; otherwise use last token
+  force_head_dtype: float32     # Dtype for reward head (float32 or bfloat16)
+
+  # --- Batch sizes ---
+  micro_batch_size: 2           # Must be 2 for binary ranking with BT loss variants
+  global_batch_size: 64
+
+  # --- Sequence ---
+  encoder_seq_length: 4096
+
+  # --- Optimizer ---
+  optim:
+    name: fused_adam
+    lr: 9.0e-6
+    weight_decay: 0.1
+    betas:
+      - 0.9
+      - 0.98
+    sched:
+      name: CosineAnnealing
+      warmup_steps: 10
+      constant_steps: 1000
+      min_lr: 9.0e-7
+
+  # --- Data ---
+  data:
+    data_impl: jsonl
+    splits_string: null
+    data_prefix:
+      train:
+        - ${data_dir}/train_comparisons.jsonl
+      validation:
+        - ${data_dir}/val_comparisons.jsonl
+      test:
+        - ${data_dir}/test_comparisons.jsonl
+
+  # --- Pretrained model ---
+  restore_from_path: null       # Path to pretrained .nemo checkpoint
+
+# --- Paths ---
+data_dir: ./data
+exp_manager:
+  explicit_log_dir: ./results
+  create_wandb_logger: false

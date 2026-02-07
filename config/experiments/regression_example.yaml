@@ -1,0 +1,63 @@
+# Example configuration for regression reward model training.
+#
+# Regression models fit multi-attribute numeric labels using MSE loss.
+# This supports scoring along multiple dimensions (e.g., helpfulness,
+# safety, coherence) simultaneously.
+#
+# Usage:
+#   python scripts/train.py --config config/experiments/regression_example.yaml
+
+trainer:
+  num_nodes: 1
+  devices: 1
+  accelerator: gpu
+  precision: bf16
+
+  rm:
+    max_epochs: 1
+    max_steps: 1000
+    val_check_interval: 100
+    save_interval: 200
+    gradient_clip_val: 1.0
+
+model:
+  reward_model_type: regression
+
+  regression:
+    num_attributes: 3          # e.g., helpfulness, safety, coherence
+    loss_func: regression      # MSE loss
+    loss_mask_val: -100.0      # Label value indicating "ignore"
+    load_rm_head_weights: false
+
+  output_sequence: false
+  use_avg_pool: false
+  force_head_dtype: float32
+
+  micro_batch_size: 4
+  global_batch_size: 64
+  encoder_seq_length: 4096
+
+  optim:
+    name: fused_adam
+    lr: 9.0e-6
+    weight_decay: 0.1
+    betas: [0.9, 0.98]
+    sched:
+      name: CosineAnnealing
+      warmup_steps: 10
+      constant_steps: 500
+      min_lr: 9.0e-7
+
+  data:
+    data_impl: jsonl
+    data_prefix:
+      train:
+        - ./data/train_regression.jsonl
+      validation:
+        - ./data/val_regression.jsonl
+
+  restore_from_path: null  # Set to your .nemo checkpoint path
+
+data_dir: ./data
+exp_manager:
+  explicit_log_dir: ./results/regression
